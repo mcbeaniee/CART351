@@ -2,7 +2,6 @@
     "users": {
         "admin": {
             "password": "adminpassword",
-            "dateCreated": "2024-06-10",
             "notes": [
                 {
                     "title": "Welcome Note",
@@ -11,8 +10,20 @@
                 {
                     "title": "helloooo",
                     "content": "hellloooooooooooooooooooooo"
+                },
+                {
+                    "title": "aidan is gay",
+                    "content": "aidan's REALLY gay"
+                },
+                {
+                    "title": "just kidding",
+                    "content": "i'm just kidding guys, aidan isn't gay, he's super nice and also gay isnt an insult it's wonderful to be gay it's just that aidan isn't and both of those things are okay that's all"
                 }
             ]
+        },
+        "jackkkk": {
+            "password": "jackkkkk",
+            "notes": []
         }
     }
 }
