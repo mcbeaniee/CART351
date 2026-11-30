@@ -115,7 +115,6 @@ def one():
 @app.route("/two")
 def two():
     results= mongo.db.dataStuff.find().sort("weather",1)
-
     return({"results":results,"events":event_names})
 
 '''
@@ -129,20 +128,23 @@ check if there has been something posted to the server to be processed
 '''
 @app.route("/three")
 def three():
- return({"results":"not yet done"})
-
+    results= mongo.db.dataStuff.find({"after_mood": {"$in": positive_moods}})
+    return({"results":results,"moods": moods})
 
 @app.route("/four")
 def four():
- return({"results":"not yet done"})
+    results= mongo.db.dataStuff.find().sort("event_name",1)
+    return({"results": results, "events": event_names})
 
 @app.route("/five")
 def five():
-    return({"results":"not yet done"})
+    results= mongo.db.dataStuff.find({"day": {"$in": days[:2]}}).sort("event_affect_strength", 1)
+    return({"results": results, "days": days})
 
 @app.route("/six")
 def six():
-     return({"results":"not yet done"})
+     results= mongo.db.dataStuff.find({"after_mood": {"$in": negative_moods},"start_mood": {"$in": negative_moods}}).sort("weather",1)
+     return({"results": results, "moods": negative_moods})
 
 app.run(debug = True)
 
