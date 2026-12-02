@@ -44,7 +44,6 @@ window.onload = function () {
 
     parent.appendChild(list)
 
-
    }
   }
 };
