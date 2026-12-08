@@ -92,12 +92,11 @@ async function keypressHandler(event) {
             } else {
                 terminalMode = 'LOGIN';
                 displayCommand(command);
-                displayOutput('<span>Enter username: </span>');
             }
             break;
 
         // resets all states on user logout
-        case 'user logout':
+        case 'logout':
             resetMultiStepState();
             currentUser = null;
             updatePrompt();
@@ -118,7 +117,6 @@ async function keypressHandler(event) {
             } else {
                 terminalMode = 'NOTETITLE';
                 displayCommand(command);
-                displayOutput('<span>Enter note title: </span>');
             }
             break;
 
@@ -128,7 +126,6 @@ async function keypressHandler(event) {
             } else {
                 terminalMode = 'NOTEDELETE1';
                 displayCommand(command);
-                displayOutput('<span>Enter title of note to delete: </span>');
             }
             break;
 
@@ -183,7 +180,6 @@ async function keypressHandler(event) {
             if (!currentUser) {
                 displayCommand(command);
                 terminalMode = 'DELETEUSER1';
-                displayOutput('<span>Enter username to delete: </span>');
             } else {
                 displayOutput('You cannot delete a user while logged in. Log out with <span class="command">user logout</span> command.');
             }
@@ -194,7 +190,6 @@ async function keypressHandler(event) {
                 displayOutput('You must be logged in to use <span class="command">user search</span>.');
             } else {
                 terminalMode = 'SEARCHUSER';
-                displayCommand(command);
                 displayOutput('<span>Enter username to search: </span>');
             }
             break;
@@ -227,8 +222,8 @@ async function handleUserLogin(input) {
     if (terminalMode === 'LOGIN') {
         // save temp data to use for password lookup
         tempLoginData.username = input;
+        displayOutput('<span>Enter password: </span>');
         terminalMode = 'LOGIN1';
-        displayOutput('<span>Enter user password: </span>');
         return;
     }
 

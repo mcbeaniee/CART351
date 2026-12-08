@@ -54,10 +54,10 @@
         "<span  >Listing notes...</span><br>"
     ]},
     {"name": "info", "content": [
-        "<span  >Enter note title:</span><br>"
+        "<span  >Displaying user information...</span><br>"
     ]},
     {"name": "logout", "content": [
-        "<span  >Enter note title:</span><br>"
+        "<span  >Logging out...</span><br>"
     ]}
 ]
 
