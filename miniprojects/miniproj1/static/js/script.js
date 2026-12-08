@@ -24,19 +24,6 @@ let commandRepeat = `<span class='command'>${content.value}: </span><br>`;
 // simulate enter key input submit, runs commands and resets input data
 content.addEventListener('keydown', keypressHandler);
 
-function runWelcomeCommandOnLoad(){
-    displayCommand('welcome');
-}
-
-function ScrollToDirection(direction) {
-    if (direction === 'top') {
-        window.scrollTo(top, 0);
-    }
-    if (direction === 'bottom') {
-        window.scrollTo(0, document.body.scrollHeight);
-    }
-}
-
 function keypressHandler(event) {
     if (event.key !== 'Enter') return;
     // command from input, trimmed. if notthing, advance terminal
@@ -149,8 +136,12 @@ function displayCommand(command) {
 }
 
 // multi-step command that checks users json for matching users and passwords once user is selected
-function handleUserLogin(input){
-    if (terminalMode === 'LOGIN'){
+async function handleUserLogin(input){
+    try {
+        let res = await fetch(url);
+        let resJSON = awain res.json();
+
+        if (terminalMode === 'LOGIN'){
         // save temp data to use for password lookup
         if (users[input]) {
             tempLoginData.username = input;
@@ -177,6 +168,10 @@ function handleUserLogin(input){
         terminalMode = null;
         tempLoginData = {};
     }
+    } catch {
+
+    }
+    
 }
 
 function handleUserDelete(input){
@@ -292,7 +287,7 @@ async function handleNoteCreate(input){
         tempNoteData.content = input;
 
         try {
-            const res = await fetch('/terminal', {
+            let res = await fetch('/terminal', {
                 method: 'POST',
                 headers: { 
                     'Content-Type': 'application/json' 
@@ -307,7 +302,7 @@ async function handleNoteCreate(input){
 
             // non-server error handler
             if (!res.ok) {
-                const errorText = await res.text();
+                let errorText = await res.text();
                 displayOutput(`<span>Error: ${errorText}</span>`);
                 terminalMode = null;
                 tempCreateData = {};
@@ -315,7 +310,7 @@ async function handleNoteCreate(input){
             } 
 
             // pull success message from response and output it 
-            const successMessage = await res.text();
+            let successMessage = await res.text();
             displayOutput(successMessage);
         
         // server error handler
