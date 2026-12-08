@@ -71,7 +71,7 @@ async function keypressHandler(event) {
             await handleUserLogin(command);
         } else if (terminalMode.startsWith('CREATE')) {
             await handleUserCreate(command);
-        } else if (terminalMode.startsWith('NOTE')) {
+        } else if (terminalMode === 'NOTETITLE' || terminalMode === 'NOTE1') {
             await handleNoteCreate(command);
         } else if (terminalMode.startsWith('NOTEDELETE')) {
             await handleNoteDelete(command);
@@ -227,7 +227,7 @@ async function handleUserLogin(input) {
     if (terminalMode === 'LOGIN') {
         // save temp data to use for password lookup
         tempLoginData.username = input;
-        terminalMode = 'PASSWORD';
+        terminalMode = 'LOGIN1';
         displayOutput('<span>Enter user password: </span>');
         return;
     }
@@ -333,7 +333,7 @@ async function handleUserCreate(input) {
     if (terminalMode === 'CREATE') {
         // saves input for temp data, as all data will be passed to the python only once a password is chosen
         tempCreateData.username = input;
-        terminalMode = 'CREATEPASSWORD';
+        terminalMode = 'CREATE1';
         displayOutput('<span>Create user password: </span>');
         return;
     }
@@ -360,6 +360,7 @@ async function handleUserCreate(input) {
             // pull success message from response and output it
             const successMessage = await res.text();
             currentUser = tempCreateData.username;
+            updatePrompt();
             displayOutput(successMessage);
         }
         // server error handler
@@ -374,7 +375,7 @@ async function handleUserCreate(input) {
 }
 
 async function handleNoteCreate(input) {
-    if (terminalMode === 'NOTE') {
+    if (terminalMode === 'NOTETITLE') {
         tempNoteData.title = input;
         terminalMode = 'NOTE1';
         displayOutput('Enter note content:');
