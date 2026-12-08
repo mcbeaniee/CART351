@@ -23,7 +23,7 @@
     },
     {
     "name": "welcome", "content": [ 
-        "<span>---- Welcome to Jack's terminal! ----</span><br>",
+        "<span>---- Welcome to The World Terminal! ----</span><br>",
         "Use the<span class='command'> help</span> command to see what commands are available to you.<br>",
         "<span>Created by Jack McDonald for CART 351 - Networks and Navigation with Sabine</span>"
     ]}
@@ -37,7 +37,7 @@
         "<span class='command'>notes delete</span> - deletes a note<br>",
         "<span class='command'>notes edit</span> - edits a note<br>",
         "<span class='command'>notes list</span> - lists all notes for this user<br>",
-        "<span class='command'>info</span> - displays user information<br>",
+        "<span class='command'>search user</span> - displays user information<br>",
         "<span class='command'>logout</span> - logs out of the current user account<br>"
     ]},
 

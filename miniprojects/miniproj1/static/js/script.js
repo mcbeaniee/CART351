@@ -1,17 +1,20 @@
-var content = document.querySelector('#commandInput');
-import data from '../assets/commands.json' with {type: 'json'};
-import userData from '../assets/users.json' with {type: 'json'};
-
-console.log(data);
+const content = document.querySelector('#commandInput');
+import data from '../assets/commands.json' with { type: 'json' };
+// import userData from '../assets/users.json' with {type: 'json'};
 
 // stores json data for users and commands
-var users = userData.users
-var userCommands = data.userCommandMessages;
-var commands = data.menuCommandMessages;
+const userCommands = data.userCommandMessages;
+const commands = data.menuCommandMessages;
 
 // track current user and terminal mode for multi-step commands
 let currentUser = null;
 let terminalMode = null;
+
+// updates system prompt label
+function updatePrompt() {
+  const label = document.getElementById('prompt-label');
+  label.textContent = `${currentUser || 'system'}@terminal:~$`;
+}
 
 // temporary data for multi-step commands
 let tempLoginData = {};
@@ -19,12 +22,43 @@ let tempCreateData = {};
 let tempNoteData = {};
 let tempDeleteData = {};
 
-let commandRepeat = `<span class='command'>${content.value}: </span><br>`;
-
 // simulate enter key input submit, runs commands and resets input data
 content.addEventListener('keydown', keypressHandler);
 
-function keypressHandler(event) {
+// show welcome command and update pip on load
+window.addEventListener('DOMContentLoaded', () => {
+  updatePrompt();
+  displayCommand('welcome');
+});
+
+async function postTerminal(payload) {
+    const res = await fetch('/terminal', {
+        method: 'POST',
+        // wouldn't work without this header, for whatever reason
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    return res;
+}
+
+// resets the multi-step commands. 
+function resetMultiStepState() {
+    terminalMode = null;
+    tempLoginData = {};
+    tempCreateData = {};
+    tempNoteData = {};
+    tempDeleteData = {};
+}
+// echoes command in terminal
+function echoCommand(rawCommand) {
+    const output = document.getElementById('output');
+    const line = document.createElement('div');
+    line.className = 'command-echo';
+    line.textContent = `${currentUser || 'system'}@terminal:~$ ${rawCommand}`;
+    output.appendChild(line);
+}
+
+async function keypressHandler(event) {
     if (event.key !== 'Enter') return;
     // command from input, trimmed. if notthing, advance terminal
     const command = content.value.trim();
@@ -33,322 +67,442 @@ function keypressHandler(event) {
 
     // runs user commands depending on if the terminal mode (for multi-step commands) is null or not
     if (terminalMode) {
-        handleUserLogin(command);
-        handleUserCreate(command);
-        handleNoteCreate(command);
-        handleNoteDelete(command);
-        handleUserDelete(command);
+        if (terminalMode.startsWith('LOGIN')) {
+            await handleUserLogin(command);
+        } else if (terminalMode.startsWith('CREATE')) {
+            await handleUserCreate(command);
+        } else if (terminalMode.startsWith('NOTE')) {
+            await handleNoteCreate(command);
+        } else if (terminalMode.startsWith('NOTEDELETE')) {
+            await handleNoteDelete(command);
+        } else if (terminalMode.startsWith('DELETEUSER')) {
+            await handleUserDelete(command);
+        } else if (terminalMode === 'SEARCHUSER') {
+            await handleUserSearch(command);
+        }
         return;
     }
-
+    echoCommand(command);
     // switch states for each command (better than if/else chains lol)
     // sets up terminalMode for login, create, and note functions
     switch (command) {
-    case 'user login':
-        if (currentUser) {
-            displayOutput(`You are already logged into ${currentUser}.`);
-        } else {
-            terminalMode = 'LOGIN';
-            displayCommand(command);
-        }
-        break;
-    
-    // resets all states on user logout
-    case 'user logout':
-        terminalMode = null;
-        currentUser = null;
-        displayCommand(command);
-        break;
-    
-    // prompts terminalMode for user creation
-    case 'user create':
-        terminalMode = 'CREATE';
-        displayCommand(command);
-        break;
+        case 'user login':
+            if (currentUser) {
+                displayOutput(`You are already logged into ${currentUser}.`);
+            } else {
+                terminalMode = 'LOGIN';
+                displayCommand(command);
+                displayOutput('<span>Enter username: </span>');
+            }
+            break;
 
-    case 'notes create':
-        if (!currentUser) {
-            displayOutput('Notes may only be created if you are logged in. Log in with <span class="command">user login</span> command.');
-        } else {
-            terminalMode = 'NOTETITLE';
+        // resets all states on user logout
+        case 'user logout':
+            resetMultiStepState();
+            currentUser = null;
+            updatePrompt();
             displayCommand(command);
-        }
-        break;
-    
-    case 'notes delete':
-        if (!currentUser) {
-            displayOutput('Not logged in. Log in with <span class="command">user login</span> command to delete notes.');
-        } else {
-            terminalMode = 'NOTEDELETE1';
-            displayCommand(command);
-        }
-        break;
+            displayOutput('Logged out.');
+            break;
 
-    case 'notes list':
-        if (!currentUser) {
-            displayOutput('Not logged in. Log in with <span class="command">user login</span> command to view notes.');
-        } else {
+        // prompts terminalMode for user creation
+        case 'user create':
+            terminalMode = 'CREATE';
             displayCommand(command);
-            displayOutput(users[currentUser].notes.length > 0 ? 
-                users[currentUser].notes.map(
-                    note => `<span class='command'>${note.title}</span><br><span>${note.content}</span>`
-                ).join('<br>') : 'No notes found.');
-        }
-        break;
-    
-    case `user list`:
-        displayCommand(command);
-        displayOutput(Object.keys(users).length > 0 ?
-            Object.keys(users).map(username => `<span class='command'>${username}</span>`).join('<br>') : 'No users found.');
-        break;
-    
-    case `user delete`:
-        if (!currentUser) {
+            displayOutput('<span>Enter new username (or "abort"): </span>');
+            break;
+
+        case 'notes create':
+            if (!currentUser) {
+                displayOutput('Notes may only be created if you are logged in. Log in with <span class="command">user login</span> command.');
+            } else {
+                terminalMode = 'NOTETITLE';
+                displayCommand(command);
+                displayOutput('<span>Enter note title: </span>');
+            }
+            break;
+
+        case 'notes delete':
+            if (!currentUser) {
+                displayOutput('Not logged in. Log in with <span class="command">user login</span> command to delete notes.');
+            } else {
+                terminalMode = 'NOTEDELETE1';
+                displayCommand(command);
+                displayOutput('<span>Enter title of note to delete: </span>');
+            }
+            break;
+
+        case 'notes list':
+            if (!currentUser) {
+                displayOutput('Not logged in. Log in with <span class="command">user login</span> command to view notes.');
+            } else {
+                displayCommand(command);
+                try {
+                    const res = await postTerminal({
+                        action: 'list_notes',
+                        username: currentUser
+                    });
+                    if (!res.ok) {
+                        displayOutput(`<span>Error: ${await res.text()}</span>`);
+                        return;
+                    }
+                    const { notes = [] } = await res.json();
+                    displayOutput(
+                        notes.length > 0
+                            ? notes.map(note => `<span class='command'>${note.title}</span><br><span>${note.content}</span>`).join('<br>')
+                            : 'No notes found.'
+                    );
+                } catch (err) {
+                    console.error(err);
+                    displayOutput('Server error.');
+                }
+            }
+            break;
+
+        case 'user list':
             displayCommand(command);
-            terminalMode = 'DELETEUSER1';
-        } else {
-            displayOutput('You cannot delete a user while logged in. Log out with <span class="command">logout</span> command.');
-        }
-        break;
-        
-    default:
-        displayCommand(command)
+            try {
+                const res = await postTerminal({ action: 'list_users' });
+                if (!res.ok) {
+                    displayOutput(`<span>Error: ${await res.text()}</span>`);
+                    return;
+                }
+                const { users = [] } = await res.json();
+                displayOutput(
+                    users.length > 0
+                        ? users.map(username => `<span class='command'>${username}</span>`).join('<br>')
+                        : 'No users found.'
+                );
+            } catch (err) {
+                console.error(err);
+                displayOutput('Server error.');
+            }
+            break;
+
+        case 'user delete':
+            if (!currentUser) {
+                displayCommand(command);
+                terminalMode = 'DELETEUSER1';
+                displayOutput('<span>Enter username to delete: </span>');
+            } else {
+                displayOutput('You cannot delete a user while logged in. Log out with <span class="command">user logout</span> command.');
+            }
+            break;
+
+        case 'user search':
+            if (!currentUser) {
+                displayOutput('You must be logged in to use <span class="command">user search</span>.');
+            } else {
+                terminalMode = 'SEARCHUSER';
+                displayCommand(command);
+                displayOutput('<span>Enter username to search: </span>');
+            }
+            break;
+
+        default:
+            displayCommand(command);
     }
-}
+    }     
 
 // Search JSON file for commands depending on the input and display them using displayOutput
 function displayCommand(command) {
     const commandRepeat = `<span class='command'>${command}: </span><br>`;
 
     // Check if the command is in the list of commands
-    if (commands.some(cmd => cmd.name === command)&&!currentUser) {
+    if (commands.some(cmd => cmd.name === command) && !currentUser) {
         const cmd = commands.find(cmd => cmd.name === command);
         displayOutput(commandRepeat + cmd.content);
-    } 
+    }
     // Check for Usercommands
     else if (userCommands.some(cmd => cmd.name === command)) {
         const cmd = userCommands.find(cmd => cmd.name === command);
         displayOutput(commandRepeat + cmd.content);
-    } 
-    else {
+    } else {
         displayOutput(`Command not found: ${command}`);
     }
 }
 
 // multi-step command that checks users json for matching users and passwords once user is selected
-async function handleUserLogin(input){
-    try {
-        let res = await fetch(url);
-        let resJSON = awain res.json();
-
-        if (terminalMode === 'LOGIN'){
+async function handleUserLogin(input) {
+    if (terminalMode === 'LOGIN') {
         // save temp data to use for password lookup
-        if (users[input]) {
-            tempLoginData.username = input;
-            terminalMode = 'PASSWORD';
+        tempLoginData.username = input;
+        terminalMode = 'PASSWORD';
         displayOutput('<span>Enter user password: </span>');
-        } // if user is not found, reset mode and prompt user create command
-        else{
-            displayOutput(`User '${input}' not found. Did you want to use <span class="command">user create</span>?`);
-            terminalMode = null;
-        
-        }
-    } else if (terminalMode === 'PASSWORD'){
-        // use temp data to lookup user in json
-        const findUser = users[tempLoginData.username];
-            
-        if (findUser && findUser.password === input){
-            currentUser = tempLoginData.username;
-            displayOutput(`Now logged into <span>${currentUser}!</span>`);
-        } // if password is incorrect, allow a retry
-        else {
-            displayOutput('Password incorrect.  ')
-        }
-        
-        terminalMode = null;
-        tempLoginData = {};
+        return;
     }
-    } catch {
 
+    if (terminalMode === 'LOGIN1') {
+        try {
+            const res = await postTerminal({
+                action: 'login',
+                username: tempLoginData.username,
+                password: input
+            });
+
+            if (!res.ok) {
+                displayOutput(`<span>Error: ${await res.text()}</span>`);
+                resetMultiStepState();
+                return;
+            }
+
+            const result = await res.json();
+            if (result.ok) {
+                currentUser = result.username;
+                updatePrompt();
+                displayOutput(`Now logged into <span>${currentUser}!</span>`);
+            }
+            // if user is not found, reset mode and prompt user create command
+            else if (result.error === 'not_found') {
+                displayOutput(`User '${tempLoginData.username}' not found. Did you want to use <span class="command">user create</span>?`);
+            }
+            // if password is incorrect, allow a retry
+            else {
+                displayOutput('Password incorrect.  ');
+            }
+        } catch (err) {
+            console.error(err);
+            displayOutput('Server error.');
+        }
+
+        resetMultiStepState();
     }
-    
 }
 
-function handleUserDelete(input){
-    if (terminalMode === 'DELETEUSER1'){
+async function handleUserDelete(input) {
+    if (terminalMode === 'DELETEUSER1') {
         tempDeleteData.username = input;
+        tempDeleteData.password = null;
         displayOutput(`Are you sure you want to delete user '${tempDeleteData.username}'? (y/n)`);
         terminalMode = 'DELETEUSER2';
-    } else if (terminalMode === 'DELETEUSER2'){
-        if (users[tempDeleteData.username] && input.toLowerCase() === 'y') {
+        return;
+    }
+
+    if (terminalMode === 'DELETEUSER2') {
+        if (input.toLowerCase() === 'y') {
             terminalMode = 'DELETEUSER3';
-            displayOutput(`Enter password for user ${tempDeleteData.username}`)
-        } else if (input.toLowerCase() === 'n') {
-            displayOutput(`User deletion aborted.`);
-            terminalMode = null;
+            displayOutput(`Enter password for user ${tempDeleteData.username}:`);
         } else {
-            displayOutput(`User '${tempDeleteData.username}' not found.`);
-            terminalMode = null;
+            displayOutput('User deletion aborted.');
+            resetMultiStepState();
         }
-    } else if (terminalMode === 'DELETEUSER3'){
-        if (users[tempDeleteData.password] === input){
-            delete users[tempDeleteData.username];
-            displayOutput(`User '${tempDeleteData.username}' deleted.`);
-            terminalMode = null;
-        } // if password is incorrect, allow a retry
-        else {
-            displayOutput('Password incorrect.')
-            terminalMode = null;
+        return;
+    }
+
+    if (terminalMode === 'DELETEUSER3') {
+        try {
+            const res = await postTerminal({
+                action: 'delete_user',
+                username: tempDeleteData.username,
+                password: input
+            });
+
+            if (!res.ok) {
+                displayOutput(`<span>Error: ${await res.text()}</span>`);
+                resetMultiStepState();
+                return;
+            }
+
+            const result = await res.json();
+            if (result.ok) {
+                displayOutput(`User '${tempDeleteData.username}' deleted.`);
+            } else if (result.error === 'not_found') {
+                displayOutput(`User '${tempDeleteData.username}' not found.`);
+            }
+            // if password is incorrect, allow a retry
+            else {
+                displayOutput('Password incorrect.');
+            }
+        } catch (err) {
+            console.error(err);
+            displayOutput('Server error.');
         }
+
+        resetMultiStepState();
     }
 }
 
 // async function (due to file changese) that fetches the route actions of main.py to append new users using inputs
-async function handleUserCreate(input){
-    if (terminalMode === 'CREATE'){
-        // checks if input already exists in users json, prompting user login or a different username
-        if (users[input]){
-            displayOutput(`User ${input} already exists. Try <span class="command">user login</span> or choosing a different username.`)
-            terminalMode = null;
-            return;
-        } else if (input==="abort"){
-            displayOutput("<span class='command'>user create</span> command aborted.")
-            terminalMode = null;
-            return;
-        }
+async function handleUserCreate(input) {
+    if (input === 'abort') {
+        displayOutput("<span class='command'>user create</span> command aborted.");
+        resetMultiStepState();
+        return;
+    }
 
+    if (terminalMode === 'CREATE') {
         // saves input for temp data, as all data will be passed to the python only once a password is chosen
         tempCreateData.username = input;
         terminalMode = 'CREATEPASSWORD';
         displayOutput('<span>Create user password: </span>');
-    } else if (terminalMode==='CREATEPASSWORD'){
+        return;
+    }
+
+    if (terminalMode === 'CREATE1') {
         tempCreateData.password = input;
 
         // fetch terminal route and try create_user action with username and password (note data is blank and created in the python route)
-        if (input==="abort"){
-            displayOutput("User create command aborted.")
-            terminalMode = null;
-            return;
-        } else {
-            try{
-                const res = await fetch('/terminal',{
-                    method: 'POST',
-                    // wouldn't work without this header, for whatever reason
-                    headers: { 
-                        'Content-Type': 'application/json' 
-                    },
-                    body: JSON.stringify({
-                        action: 'create_user',
-                        username: tempCreateData.username,
-                        password: tempCreateData.password
-                    })
-                });
-                
-                // non-server error handler
-                if (!res.ok) {
-                    const errorText = await res.text();
-                    displayOutput(`<span>Error: ${errorText}</span>`);
-                    terminalMode = null;
-                    tempCreateData = {};
-                    return
-                }
-
-                // pull success message from response and output it 
-                const successMessage = await res.text();
-
-                //users[tempCreateData.username] = {
-                //    password: tempCreateData.password,
-                //    notes: []
-                //}; unneeded since python creates blank note data
-                currentUser = tempCreateData.username;
-                displayOutput(successMessage);
-            
-            // server error handler
-            } catch (err){
-                console.log(err);
-                displayOutput(`Server error.`)
-            }
-    
-            // reset modes after sending data to json
-            terminalMode = null;
-            tempCreateData = {};
-        }
-    }
-}
-
-async function handleNoteCreate(input){
-    if (terminalMode === 'NOTETITLE') {
-    tempNoteData.title = input;
-    terminalMode = 'NOTECONTENT';
-    displayOutput('Enter note content:');
-    return;
-    } 
-    else if (terminalMode === 'NOTECONTENT') {
-        tempNoteData.content = input;
-
         try {
-            let res = await fetch('/terminal', {
-                method: 'POST',
-                headers: { 
-                    'Content-Type': 'application/json' 
-                },
-                body: JSON.stringify({
-                    action: 'create_note',
-                    username: currentUser,
-                    title: tempNoteData.title,
-                    content: tempNoteData.content
-                })
+            const res = await postTerminal({
+                action: 'create_user',
+                username: tempCreateData.username,
+                password: tempCreateData.password
             });
 
             // non-server error handler
             if (!res.ok) {
-                let errorText = await res.text();
+                const errorText = await res.text();
                 displayOutput(`<span>Error: ${errorText}</span>`);
-                terminalMode = null;
-                tempCreateData = {};
-                return
-            } 
+                resetMultiStepState();
+                return;
+            }
 
-            // pull success message from response and output it 
-            let successMessage = await res.text();
+            // pull success message from response and output it
+            const successMessage = await res.text();
+            currentUser = tempCreateData.username;
             displayOutput(successMessage);
-        
+        }
         // server error handler
-        } catch (err){
+        catch (err) {
             console.log(err);
-            displayOutput(`Server error.`)
+            displayOutput('Server error.');
         }
 
         // reset modes after sending data to json
-        terminalMode = null;
-        tempCreateData = {};
+        resetMultiStepState();
     }
 }
 
-async function handleNoteDelete(input){
-    if (terminalMode === 'NOTEDELETE1') {
-    tempNoteData.title = input;
-    terminalMode = 'NOTEDELETE2';
-    displayOutput(`Are you sure you want to delete note '${tempNoteData.title}'? (y/n)`);
-    return;
-    } else if (terminalMode === 'NOTEDELETE2') {
-        if (input.toLowerCase() === 'y') {
-            terminalMode = 'NOTEDELETE3';
-            displayOutput(`Note '${tempNoteData.title}' in user '${currentUser}' deleted.`);
-        } else {
-            displayOutput(`Note deletion aborted.`);
-            terminalMode = null;
-            tempNoteData = {};
-        }
-    } else if (terminalMode === 'NOTEDELETE3') {
+async function handleNoteCreate(input) {
+    if (terminalMode === 'NOTE') {
+        tempNoteData.title = input;
+        terminalMode = 'NOTE1';
+        displayOutput('Enter note content:');
+        return;
+    }
+
+    if (terminalMode === 'NOTE1') {
         tempNoteData.content = input;
 
-        delete users[currentUser].notes[tempNoteData.title];
-        displayOutput(`Note '${tempNoteData.title}' in user '${currentUser}' deleted.`);
+        try {
+            const res = await postTerminal({
+                action: 'create_note',
+                username: currentUser,
+                title: tempNoteData.title,
+                content: tempNoteData.content
+            });
+
+            // non-server error handler
+            if (!res.ok) {
+                const errorText = await res.text();
+                displayOutput(`<span>Error: ${errorText}</span>`);
+                resetMultiStepState();
+                return;
+            }
+
+            // pull success message from response and output it
+            const successMessage = await res.text();
+            displayOutput(successMessage);
+        }
+        // server error handler
+        catch (err) {
+            console.log(err);
+            displayOutput('Server error.');
+        }
 
         // reset modes after sending data to json
-        terminalMode = null;
-        tempCreateData = {};
+        resetMultiStepState();
+    }
+}
+
+async function handleNoteDelete(input) {
+    if (terminalMode === 'NOTEDELETE1') {
+        tempNoteData.title = input;
+        terminalMode = 'NOTEDELETE2';
+        displayOutput(`Are you sure you want to delete note '${tempNoteData.title}'? (y/n)`);
+        return;
+    }
+
+    if (terminalMode === 'NOTEDELETE2') {
+        if (input.toLowerCase() !== 'y') {
+            displayOutput('Note deletion aborted.');
+            resetMultiStepState();
+            return;
+        }
+
+        try {
+            const res = await postTerminal({
+                action: 'delete_note',
+                username: currentUser,
+                title: tempNoteData.title
+            });
+
+            if (!res.ok) {
+                displayOutput(`<span>Error: ${await res.text()}</span>`);
+                resetMultiStepState();
+                return;
+            }
+
+            const result = await res.json();
+            displayOutput(result.message);
+        } catch (err) {
+            console.error(err);
+            displayOutput('Server error.');
+        }
+
+        // reset modes after sending data to json
+        resetMultiStepState();
+    }
+}
+
+async function handleUserSearch(input) {
+    if (terminalMode === 'SEARCHUSER') {
+        if (input === currentUser) {
+            displayOutput('You cannot search for yourself.');
+            resetMultiStepState();
+            return;
+        }
+
+        try {
+            const res = await postTerminal({
+                action: 'search_user',
+                username: currentUser,
+                target_username: input
+            });
+
+            if (!res.ok) {
+                displayOutput(`<span>Error: ${await res.text()}</span>`);
+                resetMultiStepState();
+                return;
+            }
+
+            const result = await res.json();
+            if (!result.ok) {
+                displayOutput(result.error);
+                resetMultiStepState();
+                return;
+            }
+
+            const u = result.user;
+            const coordsText = u.coordinates
+                ? `${u.coordinates.lat}, ${u.coordinates.lon}`
+                : 'N/A';
+
+            displayOutput(
+                `<span class='command'>Username:</span> ${u.username}<br>` +
+                `<span class='command'>Full Name:</span> ${u.full_name}<br>` +
+                `<span class='command'>Date of Birth:</span> ${u.date_of_birth}<br>` +
+                `<span class='command'>Coordinates:</span> ${coordsText}<br>` +
+                `<span class='command'>Job:</span> ${u.job}<br>` +
+                `<span class='command'>Gender:</span> ${u.gender}<br>` +
+                `<span class='command'>IP:</span> ${u.ip}`
+            );
+        } catch (err) {
+            console.error(err);
+            displayOutput('Server error.');
+        }
+
+        resetMultiStepState();
     }
 }
 
@@ -358,4 +512,3 @@ function displayOutput(output) {
     outputElement.innerHTML = output;
     document.getElementById('output').appendChild(outputElement);
 }
-
