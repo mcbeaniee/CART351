@@ -107,7 +107,6 @@ async function keypressHandler(event) {
         // prompts terminalMode for user creation
         case 'user create':
             terminalMode = 'CREATE';
-            displayCommand(command);
             displayOutput('<span>Enter new username (or "abort"): </span>');
             break;
 
